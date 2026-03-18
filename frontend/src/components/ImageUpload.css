@@ -1,0 +1,136 @@
+.image-upload-form {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+.form-subtitle {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-lg);
+  padding: 48px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: var(--transition);
+  position: relative;
+  background: rgba(255,255,255,0.02);
+}
+
+.drop-zone:hover, .drop-zone.dragging {
+  border-color: var(--accent-1);
+  background: rgba(108, 99, 255, 0.06);
+  box-shadow: 0 0 30px rgba(108, 99, 255, 0.1);
+}
+
+.drop-icon { font-size: 48px; margin-bottom: 16px; }
+
+.drop-text {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.drop-sub {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.drop-link {
+  color: var(--accent-1);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.drop-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.file-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.preview-container {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  position: relative;
+  max-height: 340px;
+}
+
+.image-preview {
+  width: 100%;
+  height: 340px;
+  object-fit: cover;
+  display: block;
+}
+
+.preview-overlay {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  padding: 16px 20px;
+  background: linear-gradient(transparent, rgba(0,0,0,0.8));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.preview-info { display: flex; flex-direction: column; gap: 6px; }
+
+.preview-name {
+  font-size: 13px;
+  color: rgba(255,255,255,0.7);
+}
+
+.pipeline-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px;
+  background: rgba(255,255,255,0.02);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+}
+
+.pipeline-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.pip-icon { font-size: 16px; }
+
+.pip-arrow {
+  color: var(--accent-1);
+  font-size: 18px;
+  opacity: 0.6;
+}
+
+.submit-btn {
+  align-self: flex-start;
+}
+
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+}

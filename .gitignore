@@ -1,0 +1,44 @@
+# ── Environment / Secrets ──────────────────────────────────
+.env
+*.env
+
+# ── Python ─────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+venv/
+env/
+.venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# ── ML Model cache (large files) ───────────────────────────
+*.pt
+*.pth
+*.onnx
+.cache/
+backend/output/
+
+# ── Node / Frontend ────────────────────────────────────────
+node_modules/
+dist/
+.next/
+*.local
+
+# ── OS ─────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE ────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.suo
+*.user
+
+# ── Debug / temp ───────────────────────────────────────────
+debug_gemini.py
+test_stability.png
