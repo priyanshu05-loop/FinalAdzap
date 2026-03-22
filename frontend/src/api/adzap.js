@@ -5,11 +5,11 @@ const API_BASE = "http://localhost:8000";
  * @param {string} prompt  - User description
  * @param {string} platform - Target platform
  */
-export async function generateFromText(prompt, platform = "instagram") {
+export async function generateFromText(prompt, company_email = null, company_phone = null, platform = "instagram") {
   const res = await fetch(`${API_BASE}/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt, platform }),
+    body: JSON.stringify({ prompt, platform, company_email, company_phone }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

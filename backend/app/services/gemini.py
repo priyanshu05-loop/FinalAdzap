@@ -96,19 +96,93 @@ def generate_ad_copy(prompt: str) -> dict:
     }
 
 
+# ─── Master Prompt Templates (Tier 1 — Static) ──────────────────────────────
+_MASTER_TEMPLATE = (
+    "Create a high-end commercial advertisement poster for {user_prompt}. "
+    "Style: ultra realistic, cinematic lighting, premium aesthetic, modern marketing design, "
+    "trending Behance and Dribbble editorial ad style. "
+    "Composition: product centered, clean minimal background, shallow depth of field, "
+    "bokeh background, brand logo placement zone, bold typography space. "
+    "Lighting: dramatic shadows, soft glow, professional studio lighting, "
+    "rim lighting, lens flare effect. "
+    "Details: hyper detailed, glossy reflections, vibrant saturated colors, "
+    "sharp focus, micro textures visible. "
+    "Mood: luxury, trendy, eye-catching, emotionally engaging advertisement. "
+    "Quality: 8K resolution, professional commercial photography, "
+    "advertising poster, print-ready. "
+    "No watermarks. No text overlaid on product. No people unless specified."
+)
+
+
+def build_ad_image_prompt(user_prompt: str) -> str:
+    """
+    Tier 1: Wraps any simple user prompt into a rich cinematic master template.
+    Always fast — no extra API call required.
+    """
+    return _MASTER_TEMPLATE.format(user_prompt=user_prompt)
+
+
+# ─── AI-Powered Prompt Enhancer (Tier 2 — Gemini Text) ───────────────────────
+def enhance_prompt_with_gemini(user_prompt: str) -> str:
+    """
+    Tier 2: Uses Gemini text model to generate a product-category-aware,
+    hyper-specific cinematic image prompt from the user's simple input.
+    
+    Falls back to Tier 1 (build_ad_image_prompt) if rate-limited or on error.
+    """
+    _ensure_configured()
+
+    system_instruction = (
+        "You are an expert AI prompt engineer specializing in commercial advertisement photography prompts. "
+        "Your job is to take a simple product description and output ONE single ultra-detailed image generation prompt "
+        "that will produce a cinematic, premium, Behance/Dribbble quality advertisement poster.\n\n"
+        "RULES:\n"
+        "- Identify the product category (shoes, food, beverage, electronics, fashion, cosmetics, etc.)\n"
+        "- Add product-specific visual details (e.g. shoes → leather texture, swoosh motion blur, hovering above fog; "
+        "beverage → macro water droplets, ice condensation, splash, backlit liquid glow; "
+        "food → steam wisps, macro texture, vivid food colors, rustic/modern plating; "
+        "cosmetics → glass reflection, pastel gradients, dewy skin texture, floral elements; "
+        "electronics → carbon fiber, circuit-glow, futuristic neon, floating product)\n"
+        "- Always include: cinematic lighting, dramatic shadows, vibrant colors, 8K quality, "
+        "Behance editorial ad style, brand logo placement zone, minimal text area, no watermarks\n"
+        "- Output ONLY the raw image prompt text. No explanations, no labels, no markdown. "
+        "Single paragraph. Max 120 words."
+    )
+
+    full_prompt = f"{system_instruction}\n\nUser input: {user_prompt}"
+
+    for attempt in range(3):
+        try:
+            model = genai.GenerativeModel("gemini-2.0-flash")
+            response = model.generate_content(full_prompt)
+            enhanced = response.text.strip()
+            if enhanced and len(enhanced) > 50:
+                logger.info(f"[PROMPT ENHANCE] ✨ AI-enhanced prompt generated ({len(enhanced)} chars)")
+                return enhanced
+        except Exception as e:
+            if _is_rate_limit_error(e) and attempt < 2:
+                logger.warning(f"[PROMPT ENHANCE] Rate limited (attempt {attempt+1}) — waiting 3s...")
+                time.sleep(3)
+                continue
+            logger.warning(f"[PROMPT ENHANCE] Gemini enhance failed: {type(e).__name__}: {e}")
+            break
+
+    # Graceful fallback to Tier 1 static template
+    logger.info("[PROMPT ENHANCE] Falling back to static master template (Tier 1)")
+    return build_ad_image_prompt(user_prompt)
+
+
 # ─── Image Generation ─────────────────────────────────────────────────────────
 def generate_ad_image(ad_prompt: str) -> bytes | None:
     """
     Generate advertisement poster image. Tries multiple Gemini image models.
+    The ad_prompt here should already be enhanced by enhance_prompt_with_gemini().
     Returns image bytes or None (Pillow fallback in route handler).
     """
     _ensure_configured()
 
-    image_prompt = (
-        f"Professional advertisement poster for: {ad_prompt}. "
-        "High quality, vibrant colors, elegant premium aesthetic, "
-        "cinematic lighting, modern design, photorealistic. No watermarks, no text overlays."
-    )
+    # ad_prompt is already enhanced upstream; no extra wrapping needed
+    image_prompt = ad_prompt
 
     # Image generation models to try in order
     image_models = [

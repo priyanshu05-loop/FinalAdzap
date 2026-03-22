@@ -1,8 +1,9 @@
 from fastapi import APIRouter, HTTPException
 from app.models.schemas import TextAdRequest, AdResponse
-from app.services.gemini import generate_ad_copy, generate_ad_image
+from app.services.gemini import generate_ad_copy, generate_ad_image, enhance_prompt_with_gemini
 from app.services.stability_ai import generate_image_stability
-from app.services.image_gen import create_ad_card
+from app.services.image_gen import create_ad_card, compose_ad_poster
+from app.services.detection import detect_subject_bbox
 import uuid
 import os
 import logging
@@ -23,18 +24,22 @@ async def generate_ad(request: TextAdRequest):
         # Step 1: Generate ad copy via Gemini
         ad_copy = generate_ad_copy(request.prompt)
 
-        # Step 2: Build a rich image prompt
-        image_prompt = f"{request.prompt} — {ad_copy['headline']}"
+        # Step 2: AI-enhance the user's prompt into a cinematic image prompt
+        logger.info("[PROMPT ENHANCE] Enhancing prompt for image generation...")
+        enhanced_image_prompt = enhance_prompt_with_gemini(
+            f"{request.prompt} — {ad_copy['headline']}"
+        )
+        logger.info(f"[PROMPT ENHANCE] Final prompt preview: {enhanced_image_prompt[:120]}...")
 
-        # Step 3: Try Stability AI first (best quality)
-        image_bytes = generate_image_stability(image_prompt)
+        # Step 3: Try Stability AI first (best quality) with enhanced prompt
+        image_bytes = generate_image_stability(enhanced_image_prompt)
 
-        # Step 4: Fallback to Gemini image generation
+        # Step 4: Fallback to Gemini image generation with enhanced prompt
         if not image_bytes:
             logger.info("Stability AI failed — trying Gemini image generation.")
-            image_bytes = generate_ad_image(image_prompt)
+            image_bytes = generate_ad_image(enhanced_image_prompt)
 
-        # Step 5: Final fallback to Pillow ad card
+        # Step 5: Final fallback to Pillow ad card (already includes text overlay)
         if not image_bytes:
             logger.info("All AI image gen failed — using Pillow ad card.")
             image_bytes = create_ad_card(
@@ -42,6 +47,28 @@ async def generate_ad(request: TextAdRequest):
                 description=ad_copy["description"],
                 cta=ad_copy["cta"],
             )
+        else:
+            # Step 5a: Run YOLO to find product bounding box (non-blocking — falls back to None)
+            logger.info("[YOLO] Detecting subject bounding box for dynamic text placement...")
+            subject_bbox = detect_subject_bbox(image_bytes)
+            if subject_bbox:
+                logger.info(f"[YOLO] Subject bbox: {subject_bbox}")
+            else:
+                logger.info("[YOLO] No subject detected — using pure brightness analysis.")
+
+            # Step 5b: Composite ad copy text onto the AI-generated image,
+            #          keeping text OUT of the detected subject zone.
+            logger.info("[COMPOSE] Overlaying ad copy with dynamic placement...")
+            image_bytes = compose_ad_poster(
+                image_bytes=image_bytes,
+                headline=ad_copy["headline"],
+                description=ad_copy["description"],
+                cta=ad_copy["cta"],
+                company_email=request.company_email,
+                company_phone=request.company_phone,
+                subject_bbox=subject_bbox,
+            )
+            logger.info("[COMPOSE] ✅ Ad copy composited dynamically")
 
         # Step 6: Save image
         filename = f"{uuid.uuid4().hex}.png"
@@ -62,3 +89,5 @@ async def generate_ad(request: TextAdRequest):
     except Exception as e:
         logger.error(f"Generate endpoint error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+

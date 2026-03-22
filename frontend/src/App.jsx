@@ -21,15 +21,19 @@ export default function App() {
   const [ad, setAd] = useState(null);
   const [error, setError] = useState(null);
   const [lastTextPrompt, setLastTextPrompt] = useState('');
+  const [lastEmail, setLastEmail] = useState(null);
+  const [lastPhone, setLastPhone] = useState(null);
   const [lastFile, setLastFile] = useState(null);
 
-  const handleTextSubmit = async (prompt) => {
+  const handleTextSubmit = async (prompt, email = null, phone = null) => {
     setError(null);
     setAd(null);
     setLoading(true);
     setLastTextPrompt(prompt);
+    setLastEmail(email);
+    setLastPhone(phone);
     try {
-      const result = await generateFromText(prompt);
+      const result = await generateFromText(prompt, email, phone);
       setAd(result);
     } catch (err) {
       setError(err.message);
@@ -55,7 +59,7 @@ export default function App() {
 
   const handleRegenerate = () => {
     if (mode === 'text' && lastTextPrompt) {
-      handleTextSubmit(lastTextPrompt);
+      handleTextSubmit(lastTextPrompt, lastEmail, lastPhone);
     } else if (mode === 'image' && lastFile) {
       handleImageSubmit(lastFile);
     }

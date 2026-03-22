@@ -30,11 +30,11 @@ def generate_image_stability(prompt: str) -> bytes | None:
         logger.warning("STABILITY_API_KEY not set — skipping Stability AI")
         return None
 
+    # prompt is already AI-enhanced upstream; add Stability-specific quality boosters
     full_prompt = (
-        f"Professional advertisement poster for: {prompt}. "
-        "High quality product photography, vibrant gradient background, "
-        "premium brand aesthetic, cinematic lighting, elegant modern design, "
-        "4K ultra detailed, sharp focus. No watermarks, no text overlays."
+        f"{prompt} "
+        "Negative: watermark, text overlay, blurry, low quality, ugly, distorted, "
+        "amateur, boring, flat lighting, oversaturated ugly colors."
     )
 
     headers = {

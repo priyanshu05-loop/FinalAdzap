@@ -2,18 +2,24 @@ import { useState } from 'react';
 import './TextForm.css';
 
 const EXAMPLE_PROMPTS = [
-  'Luxury gold jewelry for modern women',
-  'High performance football boots for athletes',
-  'Organic skincare products for daily glow',
-  'Premium wireless headphones for music lovers',
+  'Premium leather running shoes ad for StrideX brand',
+  'Refreshing cola drink advertisement for CoolSip',
+  'Luxury gold jewelry poster for brand Aurum',
+  'Wireless earbuds ad for SoundWave brand',
+  'Organic skincare serum ad for GlowPure',
+  'High-performance gaming laptop ad for AceBook',
 ];
 
 export default function TextForm({ onSubmit, loading }) {
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt]   = useState('');
+  const [email, setEmail]     = useState('');
+  const [phone, setPhone]     = useState('');
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (prompt.trim() && !loading) onSubmit(prompt.trim());
+    if (prompt.trim() && !loading) {
+      onSubmit(prompt.trim(), email.trim() || null, phone.trim() || null);
+    }
   };
 
   const fillExample = (ex) => setPrompt(ex);
@@ -29,10 +35,43 @@ export default function TextForm({ onSubmit, loading }) {
         className="textarea"
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
-        placeholder="e.g. Generate an ad for luxury gold jewelry for women..."
+        placeholder="e.g. Generate a shoes advertisement for kkshoes brand..."
         rows={4}
         required
       />
+
+      {/* AI Enhancement Badge */}
+      <div className="enhance-badge">
+        <span className="enhance-dot" />
+        <span>✨ Your prompt will be <strong>AI-enhanced</strong> for cinematic quality</span>
+      </div>
+
+      {/* Contact Info Fields */}
+      <div className="contact-fields">
+        <p className="contact-fields-label">🏢 Company Contact (optional — printed on poster)</p>
+        <div className="contact-row">
+          <div className="contact-input-wrap">
+            <span className="contact-icon">✉</span>
+            <input
+              type="email"
+              className="contact-input"
+              placeholder="company@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          <div className="contact-input-wrap">
+            <span className="contact-icon">✆</span>
+            <input
+              type="tel"
+              className="contact-input"
+              placeholder="+91 98765 43210"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </div>
+        </div>
+      </div>
 
       <div className="examples">
         <p className="examples-label">✦ Try an example:</p>

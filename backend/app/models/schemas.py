@@ -5,6 +5,8 @@ from typing import Optional
 class TextAdRequest(BaseModel):
     prompt: str
     platform: str = "instagram"
+    company_email: Optional[str] = None
+    company_phone: Optional[str] = None
 
 
 class AdResponse(BaseModel):
