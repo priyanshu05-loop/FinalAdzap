@@ -5,27 +5,38 @@ export default function ImageUpload({ onSubmit, loading }) {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [dragging, setDragging] = useState(false);
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [website, setWebsite] = useState('');
   const inputRef = useRef();
 
-  const handleFile = (f) => {
-    if (!f || !f.type.startsWith('image/')) return;
-    setFile(f);
-    const url = URL.createObjectURL(f);
+  const handleFile = (nextFile) => {
+    if (!nextFile || !nextFile.type.startsWith('image/')) return;
+    setFile(nextFile);
+    const url = URL.createObjectURL(nextFile);
     setPreview(url);
   };
 
   const onDrop = (e) => {
     e.preventDefault();
     setDragging(false);
-    const f = e.dataTransfer.files[0];
-    handleFile(f);
+    const droppedFile = e.dataTransfer.files[0];
+    handleFile(droppedFile);
   };
 
   const onInputChange = (e) => handleFile(e.target.files[0]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (file && !loading) onSubmit(file);
+    if (file && !loading) {
+      onSubmit(file, {
+        email: email.trim() || null,
+        phone: phone.trim() || null,
+        address: address.trim() || null,
+        website: website.trim() || null,
+      });
+    }
   };
 
   const clearFile = () => {
@@ -39,7 +50,7 @@ export default function ImageUpload({ onSubmit, loading }) {
         <p className="section-label">Image Upload</p>
         <h2 className="form-title">Upload a product or scene image</h2>
         <p className="form-subtitle">
-          YOLO detects objects · BLIP generates a caption · Gemini writes the ad
+          We keep your photo, generate ad copy, and place the text around the subject.
         </p>
       </div>
 
@@ -51,8 +62,8 @@ export default function ImageUpload({ onSubmit, loading }) {
           onDrop={onDrop}
           onClick={() => inputRef.current?.click()}
         >
-          <div className="drop-icon">📁</div>
-          <p className="drop-text">Drag & drop your image here</p>
+          <div className="drop-icon">P</div>
+          <p className="drop-text">Drag and drop your image here</p>
           <p className="drop-sub">or <span className="drop-link">click to browse</span></p>
           <p className="drop-hint">Supports JPG, PNG, WebP</p>
           <input
@@ -68,30 +79,89 @@ export default function ImageUpload({ onSubmit, loading }) {
           <img src={preview} alt="Uploaded preview" className="image-preview" />
           <div className="preview-overlay">
             <div className="preview-info">
-              <span className="badge badge-green">✓ Ready to analyze</span>
+              <span className="badge badge-green">Ready to analyze</span>
               <p className="preview-name">{file?.name}</p>
             </div>
             <button type="button" className="btn btn-secondary btn-sm" onClick={clearFile}>
-              ✕ Remove
+              Remove
             </button>
           </div>
         </div>
       )}
 
+      <div className="contact-fields">
+        <p className="contact-fields-label">Company details (optional - printed on poster)</p>
+
+        <div className="contact-row">
+          <div className="contact-input-wrap">
+            <span className="contact-icon">@</span>
+            <input
+              type="email"
+              className="contact-input"
+              placeholder="company@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          <div className="contact-input-wrap">
+            <span className="contact-icon">#</span>
+            <input
+              type="tel"
+              className="contact-input"
+              placeholder="+91 98765 43210"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="contact-row">
+          <div className="contact-input-wrap contact-input-wrap-wide">
+            <span className="contact-icon">+</span>
+            <input
+              type="text"
+              className="contact-input"
+              placeholder="Store address / branch address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="contact-row">
+          <div className="contact-input-wrap contact-input-wrap-wide">
+            <span className="contact-icon">w</span>
+            <input
+              type="text"
+              className="contact-input"
+              placeholder="www.yourbrand.com"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
+          </div>
+        </div>
+      </div>
+
       <div className="pipeline-visual">
         <div className="pipeline-step">
-          <span className="pip-icon">👁️</span>
-          <span>YOLO detects objects</span>
+          <span className="pip-icon">1</span>
+          <span>We read the main subject</span>
         </div>
-        <span className="pip-arrow">→</span>
+        <span className="pip-arrow">-&gt;</span>
         <div className="pipeline-step">
-          <span className="pip-icon">💬</span>
-          <span>BLIP captions scene</span>
+          <span className="pip-icon">2</span>
+          <span>We understand the scene mood</span>
         </div>
-        <span className="pip-arrow">→</span>
+        <span className="pip-arrow">-&gt;</span>
         <div className="pipeline-step">
-          <span className="pip-icon">✨</span>
-          <span>Gemini writes ad</span>
+          <span className="pip-icon">3</span>
+          <span>We shape your ad message</span>
+        </div>
+        <span className="pip-arrow">-&gt;</span>
+        <div className="pipeline-step">
+          <span className="pip-icon">4</span>
+          <span>AdZap builds the poster on your photo</span>
         </div>
       </div>
 
@@ -101,9 +171,9 @@ export default function ImageUpload({ onSubmit, loading }) {
         disabled={!file || loading}
       >
         {loading ? (
-          <><span className="spinner" /> Analyzing Image...</>
+          <><span className="spinner" /> Building Ad Poster...</>
         ) : (
-          <>🔍 Detect & Generate Ad</>
+          <>Detect and Generate Ad</>
         )}
       </button>
     </form>

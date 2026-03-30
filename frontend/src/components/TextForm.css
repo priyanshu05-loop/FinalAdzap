@@ -95,3 +95,60 @@
   0%, 100% { opacity: 1; }
   50%       { opacity: 0.35; }
 }
+
+.contact-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.contact-fields-label {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.contact-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.contact-input-wrap {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.contact-input-wrap-wide {
+  flex-basis: 100%;
+}
+
+.contact-icon {
+  color: var(--accent-1);
+  font-weight: 700;
+  min-width: 16px;
+}
+
+.contact-input {
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  outline: none;
+  font-family: var(--font-body);
+}
+
+.contact-input::placeholder {
+  color: var(--text-muted);
+}

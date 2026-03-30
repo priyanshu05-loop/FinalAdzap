@@ -6,6 +6,7 @@ import logging
 
 from app.routes.generate import router as generate_router
 from app.routes.detect import router as detect_router
+from app.routes.feedback import router as feedback_router
 from app.routes.resize import router as resize_router
 
 logging.basicConfig(
@@ -36,6 +37,7 @@ app.mount("/output", StaticFiles(directory=OUTPUT_DIR), name="output")
 # Include routers
 app.include_router(generate_router, tags=["Generate"])
 app.include_router(detect_router, tags=["Detect"])
+app.include_router(feedback_router, tags=["Feedback"])
 app.include_router(resize_router, tags=["Resize"])
 
 

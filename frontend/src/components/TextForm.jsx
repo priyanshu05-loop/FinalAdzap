@@ -11,18 +11,25 @@ const EXAMPLE_PROMPTS = [
 ];
 
 export default function TextForm({ onSubmit, loading }) {
-  const [prompt, setPrompt]   = useState('');
-  const [email, setEmail]     = useState('');
-  const [phone, setPhone]     = useState('');
+  const [prompt, setPrompt] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [website, setWebsite] = useState('');
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (prompt.trim() && !loading) {
-      onSubmit(prompt.trim(), email.trim() || null, phone.trim() || null);
+      onSubmit(prompt.trim(), {
+        email: email.trim() || null,
+        phone: phone.trim() || null,
+        address: address.trim() || null,
+        website: website.trim() || null,
+      });
     }
   };
 
-  const fillExample = (ex) => setPrompt(ex);
+  const fillExample = (example) => setPrompt(example);
 
   return (
     <form className="text-form glass-card animate-in" onSubmit={handleSubmit}>
@@ -40,18 +47,17 @@ export default function TextForm({ onSubmit, loading }) {
         required
       />
 
-      {/* AI Enhancement Badge */}
       <div className="enhance-badge">
         <span className="enhance-dot" />
-        <span>✨ Your prompt will be <strong>AI-enhanced</strong> for cinematic quality</span>
+        <span>Your prompt will be <strong>AI-enhanced</strong> for cinematic quality</span>
       </div>
 
-      {/* Contact Info Fields */}
       <div className="contact-fields">
-        <p className="contact-fields-label">🏢 Company Contact (optional — printed on poster)</p>
+        <p className="contact-fields-label">Company details (optional - printed on poster)</p>
+
         <div className="contact-row">
           <div className="contact-input-wrap">
-            <span className="contact-icon">✉</span>
+            <span className="contact-icon">@</span>
             <input
               type="email"
               className="contact-input"
@@ -60,8 +66,9 @@ export default function TextForm({ onSubmit, loading }) {
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
+
           <div className="contact-input-wrap">
-            <span className="contact-icon">✆</span>
+            <span className="contact-icon">#</span>
             <input
               type="tel"
               className="contact-input"
@@ -71,19 +78,45 @@ export default function TextForm({ onSubmit, loading }) {
             />
           </div>
         </div>
+
+        <div className="contact-row">
+          <div className="contact-input-wrap contact-input-wrap-wide">
+            <span className="contact-icon">+</span>
+            <input
+              type="text"
+              className="contact-input"
+              placeholder="Store address / branch address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="contact-row">
+          <div className="contact-input-wrap contact-input-wrap-wide">
+            <span className="contact-icon">w</span>
+            <input
+              type="text"
+              className="contact-input"
+              placeholder="www.yourbrand.com"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
+          </div>
+        </div>
       </div>
 
       <div className="examples">
-        <p className="examples-label">✦ Try an example:</p>
+        <p className="examples-label">Try an example:</p>
         <div className="example-chips">
-          {EXAMPLE_PROMPTS.map((ex) => (
+          {EXAMPLE_PROMPTS.map((example) => (
             <button
-              key={ex}
+              key={example}
               type="button"
               className="example-chip"
-              onClick={() => fillExample(ex)}
+              onClick={() => fillExample(example)}
             >
-              {ex}
+              {example}
             </button>
           ))}
         </div>
@@ -100,7 +133,7 @@ export default function TextForm({ onSubmit, loading }) {
             Generating Ad...
           </>
         ) : (
-          <>⚡ Generate Ad</>
+          <>Generate Ad</>
         )}
       </button>
     </form>

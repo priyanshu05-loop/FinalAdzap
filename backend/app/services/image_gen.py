@@ -79,6 +79,8 @@ def compose_ad_poster(
     cta: str,
     company_email=None,
     company_phone=None,
+    company_address=None,
+    company_website=None,
     subject_bbox=None,
 ) -> bytes:
     """
@@ -101,10 +103,12 @@ def compose_ad_poster(
 
         if zone in ("bottom", "top"):
             base = _h_layout(base, W, H, zone, headline, description, cta,
-                             company_email, company_phone, acc1, acc2)
+                             company_email, company_phone, company_address,
+                             company_website, acc1, acc2)
         else:
             base = _v_layout(base, W, H, zone, headline, description, cta,
-                             company_email, company_phone, acc1, acc2)
+                             company_email, company_phone, company_address,
+                             company_website, acc1, acc2)
 
         out = Image.alpha_composite(Image.new("RGBA", base.size, (0, 0, 0, 255)), base)
         buf = io.BytesIO()
@@ -119,8 +123,8 @@ def compose_ad_poster(
 # ─────────────────────────────────────────────────────────────────────────────
 # Horizontal layout  (top or bottom strip)
 # ─────────────────────────────────────────────────────────────────────────────
-def _h_layout(base, W, H, zone, headline, desc, cta, email, phone, acc1, acc2):
-    has_contact = bool(email or phone)
+def _h_layout(base, W, H, zone, headline, desc, cta, email, phone, address, website, acc1, acc2):
+    has_contact = bool(email or phone or address or website)
     panel_h = int(H * (0.40 if has_contact else 0.34))
     panel_top = (H - panel_h) if zone == "bottom" else 0
     reverse = (zone == "top")       # gradient direction
@@ -186,19 +190,18 @@ def _h_layout(base, W, H, zone, headline, desc, cta, email, phone, acc1, acc2):
     y += int(12 * scale)
 
     # Contact
-    if email or phone:
-        _contact(draw, margin, y, W, _font(int(20 * scale)), email, phone,
-                 acc1, scale)
+    if email or phone or address or website:
+        _contact(draw, margin, y, W - margin, _font(int(20 * scale)), email, phone,
+                 address, website, acc1, scale)
 
-    # Website
-    _site_tag(draw, W, H, scale, _font(int(20 * scale)), acc2)
+    _site_tag(draw, W, H, scale, _font(int(20 * scale)), acc2, website)
     return base
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Vertical layout  (left or right side strip)
 # ─────────────────────────────────────────────────────────────────────────────
-def _v_layout(base, W, H, zone, headline, desc, cta, email, phone, acc1, acc2):
+def _v_layout(base, W, H, zone, headline, desc, cta, email, phone, address, website, acc1, acc2):
     panel_w = int(W * 0.40)
     panel_x = 0 if zone == "left" else W - panel_w
     reverse = (zone == "left")
@@ -249,11 +252,11 @@ def _v_layout(base, W, H, zone, headline, desc, cta, email, phone, acc1, acc2):
     y = _cta_btn(draw, tx, y, cta, _font(int(24 * sc), True), acc1, acc2, sc)
     y += int(10 * scale)
 
-    if email or phone:
+    if email or phone or address or website:
         _contact(draw, tx, y, tx + max_w, _font(int(18 * sc)), email, phone,
-                 acc1, sc)
+                 address, website, acc1, sc)
 
-    _site_tag(draw, W, H, scale, _font(int(20 * scale)), acc2)
+    _site_tag(draw, W, H, scale, _font(int(20 * scale)), acc2, website)
     return base
 
 
@@ -384,7 +387,7 @@ def _cta_btn(draw, x, y, text, font, acc1, acc2, scale) -> int:
     return y + bh
 
 
-def _contact(draw, x, y, max_x, font, email, phone, accent, scale):
+def _contact(draw, x, y, max_x, font, email, phone, address, website, accent, scale):
     r, g, b = accent
     draw.line([(x, y), (max_x, y)], fill=(r, g, b, 70), width=1)
     y += int(8 * scale)
@@ -393,14 +396,22 @@ def _contact(draw, x, y, max_x, font, email, phone, accent, scale):
         parts.append(f"\u2709  {email}")
     if phone:
         parts.append(f"\u2706  {phone}")
-    draw.text((x, y), "   |   ".join(parts), font=font,
-              fill=(200, 200, 220, 200))
+    if website:
+        parts.append(f"\U0001F310  {website}")
+
+    line = "   |   ".join(parts)
+    if line:
+        y = _wrap(draw, line, x, y, font, (200, 200, 220, 200), max_x - x, sp=int(3 * scale))
+
+    if address:
+        _wrap(draw, f"\U0001F4CD  {address}", x, y + int(6 * scale), font,
+              (215, 215, 230, 220), max_x - x, sp=int(3 * scale))
 
 
-def _site_tag(draw, W, H, scale, font, accent):
+def _site_tag(draw, W, H, scale, font, accent, website=None):
     r, g, b = accent
     margin = int(46 * scale)
-    txt = "www.yourwebsite.com"
+    txt = website or "www.yourwebsite.com"
     bb = draw.textbbox((0, 0), txt, font=font)
     draw.text((W - margin - (bb[2] - bb[0]), H - int(36 * scale)),
               txt, font=font, fill=(r, g, b, 160))
@@ -410,7 +421,9 @@ def _site_tag(draw, W, H, scale, font, accent):
 # Fallback Pillow ad card
 # ─────────────────────────────────────────────────────────────────────────────
 def create_ad_card(headline: str, description: str, cta: str,
-                   palette_index: int = -1) -> bytes:
+                   palette_index: int = -1, company_email=None,
+                   company_phone=None, company_address=None,
+                   company_website=None) -> bytes:
     """Premium Pillow-rendered fallback card when all AI image gen fails."""
     W, H = 1080, 1080
     img = Image.new("RGB", (W, H), "#07080F")
@@ -507,7 +520,23 @@ def create_ad_card(headline: str, description: str, cta: str,
     draw.text((W // 2 - (sb[2] - sb[0]) // 2, by2 + bh2 + int(18 * scale)),
               stars, font=f_sm, fill=(*acc2, 200))
 
-    site = "www.yourwebsite.com"
+    contact_y = by2 + bh2 + int(18 * scale)
+    info_parts = []
+    if company_email:
+        info_parts.append(company_email)
+    if company_phone:
+        info_parts.append(company_phone)
+    if company_website:
+        info_parts.append(company_website)
+    if info_parts:
+        _center_wrap(draw, " | ".join(info_parts), W // 2, contact_y,
+                     f_sm, "#CCCCEE", W - margin * 2)
+
+    if company_address:
+        _center_wrap(draw, company_address, W // 2, contact_y + int(34 * scale),
+                     f_sm, "#CCCCEE", W - margin * 2)
+
+    site = company_website or "www.yourwebsite.com"
     sc2 = draw.textbbox((0, 0), site, font=f_sm)
     draw.text((W // 2 - (sc2[2] - sc2[0]) // 2, H - int(44 * scale)),
               site, font=f_sm, fill=(*acc2, 150))
