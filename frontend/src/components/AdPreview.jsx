@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { resizeImage, getImageUrl } from '../api/adzap';
+import { getImageUrl, resizeImage, submitFeedback } from '../api/adzap';
 import './AdPreview.css';
 
-export default function AdPreview({ ad, onRegenerate }) {
+export default function AdPreview({ ad, onRegenerate, onFeedbackSaved }) {
   const [activeTab, setActiveTab] = useState('preview');
   const [resizing, setResizing] = useState(false);
   const [resizedUrl, setResizedUrl] = useState(null);
   const [activePlatform, setActivePlatform] = useState(null);
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState(null);
 
   const platforms = [
     { key: 'instagram', label: 'Instagram', size: '1080x1080', icon: 'IG' },
@@ -14,6 +16,7 @@ export default function AdPreview({ ad, onRegenerate }) {
     { key: 'youtube', label: 'YouTube', size: '1280x720', icon: 'YT' },
     { key: 'linkedin', label: 'LinkedIn', size: '1104x736', icon: 'IN' },
     { key: 'whatsapp', label: 'WhatsApp', size: '512x512', icon: 'WA' },
+    { key: 'olx', label: 'OLX', size: '1200x900', icon: 'OLX' },
   ];
 
   const contactItems = [
@@ -23,6 +26,9 @@ export default function AdPreview({ ad, onRegenerate }) {
     ad.company_website && `Website: ${ad.company_website}`,
   ].filter(Boolean);
 
+  const adImageUrl = getImageUrl(ad.image_url);
+  const sourceImageUrl = getImageUrl(ad.source_image_url);
+
   const handleResize = async (platform) => {
     if (!ad.image_url) return;
     setResizing(true);
@@ -31,20 +37,43 @@ export default function AdPreview({ ad, onRegenerate }) {
       const result = await resizeImage(ad.image_url, platform);
       setResizedUrl(getImageUrl(result.image_url));
     } catch (err) {
-      console.error(err);
+      setFeedbackMessage(err.message);
     } finally {
       setResizing(false);
     }
   };
 
-  const downloadImage = (url, label) => {
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `adzap-ad-${label}.png`;
-    anchor.click();
+  const downloadImage = async (url, label) => {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = blobUrl;
+      anchor.download = `adzap-ad-${label}.png`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      setFeedbackMessage(`Download failed: ${err.message}`);
+    }
   };
 
-  const adImageUrl = getImageUrl(ad.image_url);
+  const sendFeedback = async (payload, successText) => {
+    if (!ad.generation_id) return;
+    setFeedbackBusy(true);
+    setFeedbackMessage(null);
+    try {
+      await submitFeedback(ad.generation_id, payload);
+      setFeedbackMessage(successText);
+      await onFeedbackSaved?.();
+    } catch (err) {
+      setFeedbackMessage(err.message);
+    } finally {
+      setFeedbackBusy(false);
+    }
+  };
 
   return (
     <div className="ad-preview animate-in">
@@ -53,22 +82,23 @@ export default function AdPreview({ ad, onRegenerate }) {
           <p className="section-label">Generated Advertisement</p>
           <h2 className="preview-title">Your Ad is Ready!</h2>
         </div>
-        <button className="btn btn-secondary btn-sm" onClick={onRegenerate}>
-          Regenerate
-        </button>
+        <div className="preview-header-actions">
+          <button className="btn btn-secondary btn-sm" onClick={onRegenerate}>
+            Regenerate
+          </button>
+          {adImageUrl && (
+            <button className="btn btn-primary btn-sm" onClick={() => downloadImage(adImageUrl, ad.platform || 'original')}>
+              Download
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="preview-tabs">
-        <button
-          className={`preview-tab ${activeTab === 'preview' ? 'active' : ''}`}
-          onClick={() => setActiveTab('preview')}
-        >
+        <button className={`preview-tab ${activeTab === 'preview' ? 'active' : ''}`} onClick={() => setActiveTab('preview')}>
           Ad Preview
         </button>
-        <button
-          className={`preview-tab ${activeTab === 'resize' ? 'active' : ''}`}
-          onClick={() => setActiveTab('resize')}
-        >
+        <button className={`preview-tab ${activeTab === 'resize' ? 'active' : ''}`} onClick={() => setActiveTab('resize')}>
           Platform Resize
         </button>
       </div>
@@ -83,6 +113,7 @@ export default function AdPreview({ ad, onRegenerate }) {
               <div className="ad-cta-row">
                 <span className="ad-cta-badge">{ad.cta}</span>
                 <span className="ad-platform badge badge-pink">{ad.platform}</span>
+                {ad.mode && <span className="badge badge-green">{ad.mode}</span>}
               </div>
 
               {contactItems.length > 0 && (
@@ -95,23 +126,46 @@ export default function AdPreview({ ad, onRegenerate }) {
                   </div>
                 </div>
               )}
+
+              {ad.generation_id && (
+                <div className="feedback-card">
+                  <p className="ad-contact-title">Feedback agent</p>
+                  <div className="feedback-actions">
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={feedbackBusy} onClick={() => sendFeedback({ liked: true }, 'Positive feedback saved.')}>
+                      Helpful
+                    </button>
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={feedbackBusy} onClick={() => sendFeedback({ liked: false }, 'Feedback saved. We will learn from it.')}>
+                      Needs work
+                    </button>
+                    {[1, 2, 3, 4, 5].map((rating) => (
+                      <button key={rating} type="button" className="rating-chip" disabled={feedbackBusy} onClick={() => sendFeedback({ rating }, `Rated ${rating}/5 and saved.`)}>
+                        {rating}
+                      </button>
+                    ))}
+                  </div>
+                  {feedbackMessage && <p className="feedback-message">{feedbackMessage}</p>}
+                </div>
+              )}
             </div>
           </div>
+
+          {sourceImageUrl && (
+            <div className="ad-image-container glass-card">
+              <p className="section-label ad-image-label">Original Upload</p>
+              <img src={sourceImageUrl} alt="Original uploaded source" className="ad-image" />
+            </div>
+          )}
 
           {adImageUrl && (
             <div className="ad-image-container glass-card">
               <p className="section-label ad-image-label">Generated Ad Poster</p>
-              <img
-                src={adImageUrl}
-                alt="Generated advertisement poster"
-                className="ad-image"
-              />
+              <img src={adImageUrl} alt="Generated advertisement poster" className="ad-image" />
               <div className="ad-image-actions">
-                <button
-                  className="btn btn-primary btn-sm"
-                  onClick={() => downloadImage(adImageUrl, 'original')}
-                >
+                <button className="btn btn-primary btn-sm" onClick={() => downloadImage(adImageUrl, 'original')}>
                   Download
+                </button>
+                <button className="btn btn-secondary btn-sm" onClick={onRegenerate}>
+                  Regenerate
                 </button>
               </div>
             </div>

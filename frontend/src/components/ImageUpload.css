@@ -126,6 +126,48 @@
   align-self: flex-start;
 }
 
+.form-actions-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.secondary-submit {
+  background: transparent;
+}
+
+.platform-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.platform-chip-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.platform-chip {
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.platform-chip.active,
+.platform-chip:hover {
+  border-color: var(--accent-1);
+  background: rgba(108, 99, 255, 0.14);
+  color: var(--text-primary);
+}
+
 .spinner {
   width: 16px; height: 16px;
   border: 2px solid rgba(255,255,255,0.3);

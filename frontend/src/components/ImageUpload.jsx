@@ -1,7 +1,9 @@
-import { useState, useRef } from 'react';
+import { useRef, useState } from 'react';
 import './ImageUpload.css';
 
-export default function ImageUpload({ onSubmit, loading }) {
+const PLATFORMS = ['instagram', 'facebook', 'linkedin', 'whatsapp', 'olx'];
+
+export default function ImageUpload({ onSubmit, loading, onAssist, assistantState }) {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [dragging, setDragging] = useState(false);
@@ -9,39 +11,29 @@ export default function ImageUpload({ onSubmit, loading }) {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [website, setWebsite] = useState('');
+  const [platform, setPlatform] = useState('olx');
   const inputRef = useRef();
 
   const handleFile = (nextFile) => {
     if (!nextFile || !nextFile.type.startsWith('image/')) return;
     setFile(nextFile);
-    const url = URL.createObjectURL(nextFile);
-    setPreview(url);
+    setPreview(URL.createObjectURL(nextFile));
   };
-
-  const onDrop = (e) => {
-    e.preventDefault();
-    setDragging(false);
-    const droppedFile = e.dataTransfer.files[0];
-    handleFile(droppedFile);
-  };
-
-  const onInputChange = (e) => handleFile(e.target.files[0]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (file && !loading) {
-      onSubmit(file, {
-        email: email.trim() || null,
-        phone: phone.trim() || null,
-        address: address.trim() || null,
-        website: website.trim() || null,
-      });
+      onSubmit(
+        file,
+        {
+          email: email.trim() || null,
+          phone: phone.trim() || null,
+          address: address.trim() || null,
+          website: website.trim() || null,
+        },
+        platform
+      );
     }
-  };
-
-  const clearFile = () => {
-    setFile(null);
-    setPreview(null);
   };
 
   return (
@@ -50,29 +42,30 @@ export default function ImageUpload({ onSubmit, loading }) {
         <p className="section-label">Image Upload</p>
         <h2 className="form-title">Upload a product or scene image</h2>
         <p className="form-subtitle">
-          We keep your photo, generate ad copy, and place the text around the subject.
+          Real product photo ko hero rakhenge and ad ko cleaner listing-style feel dene ki koshish karenge.
         </p>
       </div>
 
       {!preview ? (
         <div
           className={`drop-zone ${dragging ? 'dragging' : ''}`}
-          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
           onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            handleFile(e.dataTransfer.files[0]);
+          }}
           onClick={() => inputRef.current?.click()}
         >
           <div className="drop-icon">P</div>
           <p className="drop-text">Drag and drop your image here</p>
           <p className="drop-sub">or <span className="drop-link">click to browse</span></p>
           <p className="drop-hint">Supports JPG, PNG, WebP</p>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            className="file-input"
-            onChange={onInputChange}
-          />
+          <input ref={inputRef} type="file" accept="image/*" className="file-input" onChange={(e) => handleFile(e.target.files[0])} />
         </div>
       ) : (
         <div className="preview-container">
@@ -82,63 +75,55 @@ export default function ImageUpload({ onSubmit, loading }) {
               <span className="badge badge-green">Ready to analyze</span>
               <p className="preview-name">{file?.name}</p>
             </div>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={clearFile}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setFile(null); setPreview(null); }}>
               Remove
             </button>
           </div>
         </div>
       )}
 
+      <div className="platform-picker">
+        <p className="contact-fields-label">Generate first for which platform?</p>
+        <div className="platform-chip-row">
+          {PLATFORMS.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={`platform-chip ${platform === item ? 'active' : ''}`}
+              onClick={() => setPlatform(item)}
+            >
+              {item.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="contact-fields">
-        <p className="contact-fields-label">Company details (optional - printed on poster)</p>
+        <p className="contact-fields-label">Contact details (optional - printed only if you fill them)</p>
 
         <div className="contact-row">
           <div className="contact-input-wrap">
             <span className="contact-icon">@</span>
-            <input
-              type="email"
-              className="contact-input"
-              placeholder="company@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
+            <input type="email" className="contact-input" placeholder="company@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
 
           <div className="contact-input-wrap">
             <span className="contact-icon">#</span>
-            <input
-              type="tel"
-              className="contact-input"
-              placeholder="+91 98765 43210"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
+            <input type="tel" className="contact-input" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
         </div>
 
         <div className="contact-row">
           <div className="contact-input-wrap contact-input-wrap-wide">
             <span className="contact-icon">+</span>
-            <input
-              type="text"
-              className="contact-input"
-              placeholder="Store address / branch address"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-            />
+            <input type="text" className="contact-input" placeholder="Store address / branch address" value={address} onChange={(e) => setAddress(e.target.value)} />
           </div>
         </div>
 
         <div className="contact-row">
           <div className="contact-input-wrap contact-input-wrap-wide">
             <span className="contact-icon">w</span>
-            <input
-              type="text"
-              className="contact-input"
-              placeholder="www.yourbrand.com"
-              value={website}
-              onChange={(e) => setWebsite(e.target.value)}
-            />
+            <input type="text" className="contact-input" placeholder="www.yourbrand.com" value={website} onChange={(e) => setWebsite(e.target.value)} />
           </div>
         </div>
       </div>
@@ -151,31 +136,37 @@ export default function ImageUpload({ onSubmit, loading }) {
         <span className="pip-arrow">-&gt;</span>
         <div className="pipeline-step">
           <span className="pip-icon">2</span>
-          <span>We understand the scene mood</span>
+          <span>We preserve the product photo</span>
         </div>
         <span className="pip-arrow">-&gt;</span>
         <div className="pipeline-step">
           <span className="pip-icon">3</span>
-          <span>We shape your ad message</span>
+          <span>We shape ad copy per platform</span>
         </div>
         <span className="pip-arrow">-&gt;</span>
         <div className="pipeline-step">
           <span className="pip-icon">4</span>
-          <span>AdZap builds the poster on your photo</span>
+          <span>AdZap builds a cleaner final layout</span>
         </div>
       </div>
 
-      <button
-        type="submit"
-        className="btn btn-primary btn-lg submit-btn"
-        disabled={!file || loading}
-      >
-        {loading ? (
-          <><span className="spinner" /> Building Ad Poster...</>
-        ) : (
-          <>Detect and Generate Ad</>
-        )}
-      </button>
+      <div className="form-actions-row">
+        <button
+          type="button"
+          className="btn btn-secondary btn-lg submit-btn secondary-submit"
+          disabled={!file || assistantState?.loading || loading}
+          onClick={() => onAssist?.(`${file?.name || 'uploaded product image'} for ${platform}`, 'image')}
+        >
+          {assistantState?.loading ? 'Thinking...' : 'Ask AI Assistant'}
+        </button>
+        <button type="submit" className="btn btn-primary btn-lg submit-btn" disabled={!file || loading}>
+          {loading ? (
+            <><span className="spinner" /> Building Ad Poster...</>
+          ) : (
+            <>Generate Ad</>
+          )}
+        </button>
+      </div>
     </form>
   );
 }

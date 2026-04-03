@@ -171,6 +171,46 @@ class RewardModel:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def get_generation(self, generation_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT generation_id, mode, original_prompt, optimized_prompt, headline,
+                       description, cta, strategy, metadata_json, reward, rating, liked, created_at
+                FROM ad_generations
+                WHERE generation_id = ?
+                """,
+                (generation_id,),
+            ).fetchone()
+        if not row:
+            return None
+        item = dict(row)
+        item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+        if item.get("liked") is not None:
+            item["liked"] = bool(item["liked"])
+        return item
+
+    def list_generations(self, limit: int = 20) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT generation_id, mode, original_prompt, optimized_prompt, headline,
+                       description, cta, strategy, metadata_json, reward, rating, liked, created_at
+                FROM ad_generations
+                ORDER BY datetime(created_at) DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        items = []
+        for row in rows:
+            item = dict(row)
+            item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+            if item.get("liked") is not None:
+                item["liked"] = bool(item["liked"])
+            items.append(item)
+        return items
+
     def _normalize_reward(self, *, rating: int | None, liked: bool | None) -> float:
         if rating is not None:
             if rating < 1 or rating > 5:

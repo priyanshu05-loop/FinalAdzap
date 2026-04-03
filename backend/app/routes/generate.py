@@ -31,7 +31,7 @@ async def generate_ad(request: TextAdRequest):
             optimized["decision"],
         )
 
-        ad_copy = generate_ad_copy(prompt_for_generation)
+        ad_copy = generate_ad_copy(prompt_for_generation, platform=request.platform)
 
         logger.info("[PROMPT ENHANCE] Enhancing prompt for image generation...")
         enhanced_image_prompt = enhance_prompt_with_gemini(
@@ -70,6 +70,8 @@ async def generate_ad(request: TextAdRequest):
                 headline=ad_copy["headline"],
                 description=ad_copy["description"],
                 cta=ad_copy["cta"],
+                platform=request.platform,
+                mode="text",
                 company_email=request.company_email,
                 company_phone=request.company_phone,
                 company_address=request.company_address,
@@ -94,6 +96,11 @@ async def generate_ad(request: TextAdRequest):
                 "platform": request.platform,
                 "decision": optimized["decision"],
                 "keywords": optimized["keywords"],
+                "image_url": f"/output/{filename}",
+                "company_email": request.company_email,
+                "company_phone": request.company_phone,
+                "company_address": request.company_address,
+                "company_website": request.company_website,
             },
         )
 
@@ -103,6 +110,7 @@ async def generate_ad(request: TextAdRequest):
             cta=ad_copy["cta"],
             image_url=f"/output/{filename}",
             platform=request.platform,
+            mode="text",
             company_email=request.company_email,
             company_phone=request.company_phone,
             company_address=request.company_address,
@@ -110,6 +118,7 @@ async def generate_ad(request: TextAdRequest):
             generation_id=generation_id,
             optimized_prompt=prompt_for_generation,
             prompt_strategy=optimized["strategy"],
+            original_prompt=request.prompt,
         )
 
     except Exception as e:

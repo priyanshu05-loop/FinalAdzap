@@ -6,7 +6,7 @@ import uuid
 from app.models.schemas import AdResponse
 from app.services.captioning import generate_caption
 from app.services.detection import detect_objects, detect_subject_bbox
-from app.services.gemini import generate_ad_copy
+from app.services.gemini import generate_ad_copy, infer_ad_intent
 from app.services.image_gen import compose_ad_poster, create_ad_card
 from app.services.prompt_rl import prompt_optimizer, reward_model
 
@@ -36,14 +36,27 @@ async def detect_and_generate(
         image_bytes = await file.read()
         logger.info("Received image: %s, size: %s bytes", file.filename, len(image_bytes))
 
+        source_filename = f"source_{uuid.uuid4().hex}.png"
+        source_filepath = os.path.join(OUTPUT_DIR, source_filename)
+        with open(source_filepath, "wb") as source_file:
+            source_file.write(image_bytes)
+
         objects = detect_objects(image_bytes)
         caption = generate_caption(image_bytes)
 
         objects_str = ", ".join(objects) if objects else "product"
+        intent = infer_ad_intent(f"{file.filename} {objects_str} {caption}", platform)
         context_prompt = (
-            f"Objects detected in image: {objects_str}. "
+            f"Platform: {platform}. "
+            f"Detected objects: {objects_str}. "
             f"Scene description: {caption}. "
-            f"Generate a compelling advertisement for this product or scene."
+            f"Ad intent: {intent['intent']}. "
+            f"Tone: {intent['tone']}. "
+            f"Create copy for the real item in the uploaded image. "
+            "Do not change the product category. "
+            "If this looks like a resale item, write OLX-style selling copy. "
+            "If this looks like a food or cake shop item, write local shop promotional copy. "
+            "Keep the ad tied to the actual uploaded object."
         )
 
         optimized = prompt_optimizer.optimize_prompt(context_prompt, mode="image")
@@ -54,7 +67,7 @@ async def detect_and_generate(
             optimized["decision"],
         )
 
-        ad_copy = generate_ad_copy(prompt_for_generation)
+        ad_copy = generate_ad_copy(prompt_for_generation, platform=platform)
 
         subject_bbox = detect_subject_bbox(image_bytes)
         if subject_bbox:
@@ -67,6 +80,8 @@ async def detect_and_generate(
             headline=ad_copy["headline"],
             description=ad_copy["description"],
             cta=ad_copy["cta"],
+            platform=platform,
+            mode="image",
             company_email=company_email,
             company_phone=company_phone,
             company_address=company_address,
@@ -101,11 +116,18 @@ async def detect_and_generate(
             strategy=optimized["strategy"],
             metadata={
                 "platform": platform,
+                "intent": intent["intent"],
                 "decision": optimized["decision"],
                 "keywords": optimized["keywords"],
                 "objects": objects,
                 "caption": caption,
                 "filename": file.filename,
+                "image_url": f"/output/{filename}",
+                "source_image_url": f"/output/{source_filename}",
+                "company_email": company_email,
+                "company_phone": company_phone,
+                "company_address": company_address,
+                "company_website": company_website,
             },
         )
 
@@ -114,7 +136,9 @@ async def detect_and_generate(
             description=ad_copy["description"],
             cta=ad_copy["cta"],
             image_url=f"/output/{filename}",
+            source_image_url=f"/output/{source_filename}",
             platform=platform,
+            mode="image",
             company_email=company_email,
             company_phone=company_phone,
             company_address=company_address,
@@ -122,6 +146,7 @@ async def detect_and_generate(
             generation_id=generation_id,
             optimized_prompt=prompt_for_generation,
             prompt_strategy=optimized["strategy"],
+            original_prompt=context_prompt,
         )
 
     except Exception as e:

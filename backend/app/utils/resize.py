@@ -10,6 +10,7 @@ PLATFORM_SIZES = {
     "facebook": (1200, 628),
     "linkedin": (1104, 736),
     "whatsapp": (512, 512),
+    "olx": (1200, 900),
 }
 
 

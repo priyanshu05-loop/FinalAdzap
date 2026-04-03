@@ -12,6 +12,12 @@
   flex-wrap: wrap;
 }
 
+.preview-header-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .preview-title {
   font-family: var(--font-heading);
   font-size: 28px;
@@ -131,6 +137,36 @@
   background: rgba(108, 99, 255, 0.08);
   color: var(--text-secondary);
   font-size: 13px;
+}
+
+.feedback-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.feedback-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rating-chip {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.feedback-message {
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 /* Image */

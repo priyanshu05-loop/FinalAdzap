@@ -64,6 +64,41 @@ export async function generateFromImage(
   return res.json();
 }
 
+export async function submitFeedback(generationId, payload) {
+  const res = await fetch(`${API_BASE}/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      generation_id: generationId,
+      ...payload,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Server error: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchHistory(limit = 12) {
+  const res = await fetch(`${API_BASE}/history?limit=${limit}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Server error: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function optimizePrompt(prompt, mode = "text") {
+  const search = new URLSearchParams({ prompt, mode });
+  const res = await fetch(`${API_BASE}/optimize-prompt?${search.toString()}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Server error: ${res.status}`);
+  }
+  return res.json();
+}
+
 /**
  * Resize an existing ad image for a specific platform
  * @param {string} imageUrl - Relative URL like /output/xxx.png

@@ -1,10 +1,11 @@
-import os
 import json
+import logging
+import os
+import random
 import re
 import time
-import logging
-from dotenv import load_dotenv
 
+from dotenv import load_dotenv
 import google.generativeai as genai
 
 load_dotenv()
@@ -24,198 +25,240 @@ def _ensure_configured():
         _configured = True
 
 
-def _is_rate_limit_error(e: Exception) -> bool:
-    return "429" in str(e) or "quota" in str(e).lower() or "rate" in str(e).lower()
+def _is_rate_limit_error(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return "429" in text or "quota" in text or "rate" in text
 
 
-# ─── Ad Copy Generation ───────────────────────────────────────────────────────
-def generate_ad_copy(prompt: str) -> dict:
-    """
-    Generate ad copy using Gemini. Tries multiple models with retry on rate limit.
-    Returns { headline, description, cta }
-    """
-    _ensure_configured()
+def infer_ad_intent(prompt: str, platform: str = "instagram") -> dict:
+    text = f"{prompt} {platform}".lower()
 
-    system_prompt = (
-        "You are an expert marketing copywriter. "
-        "Given the context below, generate a compelling advertisement.\n"
-        "Rules:\n"
-        "- headline: short, punchy, product-specific, max 8 words\n"
-        "- description: 1-2 benefit-focused sentences about this specific product, max 25 words\n"
-        "- cta: 2-4 words (e.g. 'Shop Now', 'Buy Today', 'Discover More')\n\n"
-        "Respond ONLY with raw JSON (no markdown, no code fences):\n"
-        '{"headline": "...", "description": "...", "cta": "..."}'
+    resale_keywords = {
+        "sell", "selling", "resale", "second hand", "used", "olx", "bike", "car",
+        "scooter", "furniture", "chair", "table", "sofa", "owner", "price", "cash",
+    }
+    local_shop_keywords = {
+        "shop", "store", "bakery", "cake", "pastry", "dessert", "cafe", "restaurant",
+        "fresh", "custom cake", "birthday cake", "sweet", "flavour", "visit", "order",
+    }
+
+    if platform.lower() == "olx" or any(keyword in text for keyword in resale_keywords):
+        return {
+            "intent": "resale_listing",
+            "tone": "trustworthy, specific, realistic",
+            "copy_style": "Write like a strong classified listing ad focused on condition, value, and easy contact.",
+            "cta_examples": ["Message Seller", "Call Now", "Check Price", "Book Viewing"],
+        }
+
+    if any(keyword in text for keyword in local_shop_keywords):
+        return {
+            "intent": "local_shop_promo",
+            "tone": "friendly, appetizing, inviting",
+            "copy_style": "Write like a local business promotion focused on taste, freshness, occasions, and nearby footfall.",
+            "cta_examples": ["Order Today", "Visit Today", "Book Now", "Taste Now"],
+        }
+
+    return {
+        "intent": "brand_campaign",
+        "tone": "confident, product-focused, campaign-ready",
+        "copy_style": "Write like a modern ad campaign with a clear benefit, sharp hook, and conversion-first wording.",
+        "cta_examples": ["Shop Now", "Discover More", "Try It Now", "Learn More"],
+    }
+
+
+def _fallback_copy(prompt: str, platform: str = "instagram") -> dict:
+    intent = infer_ad_intent(prompt, platform)
+    compressed = re.sub(r"\s+", " ", prompt).strip()
+    short_subject = compressed[:28] if compressed else "Your Product"
+
+    if intent["intent"] == "resale_listing":
+        return random.choice(
+            [
+                {
+                    "headline": f"{short_subject} For Sale",
+                    "description": "Well-kept item with clear value and ready for a quick deal. Perfect for buyers who want something solid without overspending.",
+                    "cta": "Message Seller",
+                },
+                {
+                    "headline": "Ready To Ride, Ready To Buy",
+                    "description": "A practical resale option with strong value, usable condition, and easy seller contact for fast decisions.",
+                    "cta": "Check Price",
+                },
+            ]
+        )
+
+    if intent["intent"] == "local_shop_promo":
+        return random.choice(
+            [
+                {
+                    "headline": "Fresh Bakes, Happy Moments",
+                    "description": "Bring customers in with fresh flavour, celebration-ready options, and a local experience people want to repeat.",
+                    "cta": "Order Today",
+                },
+                {
+                    "headline": "Taste Worth Coming Back For",
+                    "description": "Perfect for birthdays, quick cravings, and everyday sweet moments made fresh in your shop.",
+                    "cta": "Visit Today",
+                },
+            ]
+        )
+
+    return random.choice(
+        [
+            {
+                "headline": "Built To Grab Attention",
+                "description": "A sharper message and stronger product focus to turn interest into real action.",
+                "cta": "Shop Now",
+            },
+            {
+                "headline": "Make Every Scroll Count",
+                "description": "Clear value, strong visual energy, and a product story that feels campaign-ready.",
+                "cta": "Discover More",
+            },
+        ]
     )
 
-    full_prompt = f"{system_prompt}\n\nContext: {prompt}"
 
-    # Try models in order — fallback to lighter models if rate limited
-    copy_models = [
-        "gemini-2.0-flash",
-        "gemini-2.0-flash-lite",
-        "gemini-2.5-flash",
-    ]
+def generate_ad_copy(prompt: str, platform: str = "instagram") -> dict:
+    _ensure_configured()
+    intent = infer_ad_intent(prompt, platform)
 
-    for model_name in copy_models:
-        for attempt in range(2):  # retry once on rate limit
+    system_prompt = (
+        "You are an expert advertising copywriter who must avoid repetitive generic ad copy. "
+        "Change your writing style based on the product and user goal.\n"
+        f"Primary intent: {intent['intent']}\n"
+        f"Tone: {intent['tone']}\n"
+        f"Style guidance: {intent['copy_style']}\n"
+        f"Useful CTA examples: {', '.join(intent['cta_examples'])}\n"
+        "Rules:\n"
+        "- headline: max 9 words, specific, product-aware, not generic\n"
+        "- description: max 28 words, concrete and believable\n"
+        "- cta: 2-4 words matching the intent\n"
+        "- for resale ads, sound like a classified listing or OLX-ready sales ad\n"
+        "- for local shops like cake or bakery ads, mention freshness, taste, custom orders, or occasions when relevant\n"
+        "- for brand campaigns, keep it polished and benefit-led\n"
+        "- do not output the same pattern every time\n"
+        "- avoid vague lines like 'Elegance That Speaks For Itself' unless clearly relevant\n\n"
+        "Respond only with raw JSON:\n"
+        '{"headline":"...","description":"...","cta":"..."}'
+    )
+
+    full_prompt = f"{system_prompt}\n\nPlatform: {platform}\nContext: {prompt}"
+    models = ["gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-flash"]
+
+    for model_name in models:
+        for attempt in range(2):
             try:
                 model = genai.GenerativeModel(model_name)
                 response = model.generate_content(full_prompt)
                 text = response.text.strip()
-
-                # Strip markdown code fences
                 text = re.sub(r"^```[a-z]*\n?", "", text).rstrip("` \n").strip()
+                match = re.search(r"\{.*\}", text, re.DOTALL)
+                if not match:
+                    logger.warning("JSON parse failed from %s. Raw: %s", model_name, text[:200])
+                    break
 
-                json_match = re.search(r"\{.*\}", text, re.DOTALL)
-                if json_match:
-                    data = json.loads(json_match.group())
-                    headline    = data.get("headline", "").strip()
-                    description = data.get("description", "").strip()
-                    cta         = data.get("cta", "").strip()
-
-                    if headline and description and cta:
-                        logger.info(f"✅ Ad copy via {model_name}: '{headline}'")
-                        return {"headline": headline, "description": description, "cta": cta}
-
-                logger.warning(f"JSON parse failed from {model_name}. Raw: {text[:200]}")
-                break  # Don't retry on parse failure, try next model
-
-            except Exception as e:
-                if _is_rate_limit_error(e) and attempt == 0:
-                    logger.warning(f"{model_name} rate limited. Waiting 5s before retry...")
+                data = json.loads(match.group())
+                headline = data.get("headline", "").strip()
+                description = data.get("description", "").strip()
+                cta = data.get("cta", "").strip()
+                if headline and description and cta:
+                    logger.info("Ad copy via %s: %s", model_name, headline)
+                    return {"headline": headline, "description": description, "cta": cta}
+                break
+            except Exception as exc:
+                if _is_rate_limit_error(exc) and attempt == 0:
+                    logger.warning("%s rate limited. Waiting 5s before retry...", model_name)
                     time.sleep(5)
                     continue
-                logger.warning(f"{model_name} failed: {type(e).__name__}: {e}")
-                break  # Try next model
+                logger.warning("%s failed: %s: %s", model_name, type(exc).__name__, exc)
+                break
 
-    logger.error("All copy models failed — returning fallback copy")
-    return {
-        "headline":    "Elegance That Speaks for Itself",
-        "description": "Experience timeless quality crafted to elevate every moment.",
-        "cta":         "Shop Now",
-    }
+    logger.error("All copy models failed, returning fallback copy.")
+    return _fallback_copy(prompt, platform)
 
 
-# ─── Master Prompt Templates (Tier 1 — Static) ──────────────────────────────
 _MASTER_TEMPLATE = (
     "Create a high-end commercial advertisement poster for {user_prompt}. "
     "Style: ultra realistic, cinematic lighting, premium aesthetic, modern marketing design, "
-    "trending Behance and Dribbble editorial ad style. "
-    "Composition: product centered, clean minimal background, shallow depth of field, "
-    "bokeh background, brand logo placement zone, bold typography space. "
-    "Lighting: dramatic shadows, soft glow, professional studio lighting, "
-    "rim lighting, lens flare effect. "
-    "Details: hyper detailed, glossy reflections, vibrant saturated colors, "
-    "sharp focus, micro textures visible. "
-    "Mood: luxury, trendy, eye-catching, emotionally engaging advertisement. "
-    "Quality: 8K resolution, professional commercial photography, "
-    "advertising poster, print-ready. "
-    "No watermarks. No text overlaid on product. No people unless specified."
+    "editorial ad direction with clear product hierarchy. "
+    "Composition: product centered, clean background, strong focus, safe space for overlay text. "
+    "Lighting: dramatic yet believable, polished commercial photography. "
+    "Details: crisp textures, rich color contrast, no watermarks, no random logo blocks, no fake website text."
 )
 
 
 def build_ad_image_prompt(user_prompt: str) -> str:
-    """
-    Tier 1: Wraps any simple user prompt into a rich cinematic master template.
-    Always fast — no extra API call required.
-    """
     return _MASTER_TEMPLATE.format(user_prompt=user_prompt)
 
 
-# ─── AI-Powered Prompt Enhancer (Tier 2 — Gemini Text) ───────────────────────
 def enhance_prompt_with_gemini(user_prompt: str) -> str:
-    """
-    Tier 2: Uses Gemini text model to generate a product-category-aware,
-    hyper-specific cinematic image prompt from the user's simple input.
-    
-    Falls back to Tier 1 (build_ad_image_prompt) if rate-limited or on error.
-    """
     _ensure_configured()
 
     system_instruction = (
-        "You are an expert AI prompt engineer specializing in commercial advertisement photography prompts. "
-        "Your job is to take a simple product description and output ONE single ultra-detailed image generation prompt "
-        "that will produce a cinematic, premium, Behance/Dribbble quality advertisement poster.\n\n"
-        "RULES:\n"
-        "- Identify the product category (shoes, food, beverage, electronics, fashion, cosmetics, etc.)\n"
-        "- Add product-specific visual details (e.g. shoes → leather texture, swoosh motion blur, hovering above fog; "
-        "beverage → macro water droplets, ice condensation, splash, backlit liquid glow; "
-        "food → steam wisps, macro texture, vivid food colors, rustic/modern plating; "
-        "cosmetics → glass reflection, pastel gradients, dewy skin texture, floral elements; "
-        "electronics → carbon fiber, circuit-glow, futuristic neon, floating product)\n"
-        "- Always include: cinematic lighting, dramatic shadows, vibrant colors, 8K quality, "
-        "Behance editorial ad style, brand logo placement zone, minimal text area, no watermarks\n"
-        "- Output ONLY the raw image prompt text. No explanations, no labels, no markdown. "
-        "Single paragraph. Max 120 words."
+        "You are an expert prompt engineer for product advertisements. "
+        "Generate one detailed image prompt based on the actual product category and user goal.\n"
+        "Rules:\n"
+        "- infer if the ad is a resale listing, local shop promo, or brand campaign\n"
+        "- if resale/listing, keep the product realistic and clearly visible like a clean marketplace hero image\n"
+        "- if bakery/food, include appetizing texture, freshness, and shop-promo energy\n"
+        "- if electronics/fashion/beauty, use category-specific commercial details\n"
+        "- avoid random human subjects unless the input clearly requests them\n"
+        "- avoid placeholder logo boxes, fake websites, and overdesigned poster clutter\n"
+        "- output only the prompt text, one paragraph, max 130 words"
     )
 
     full_prompt = f"{system_instruction}\n\nUser input: {user_prompt}"
-
     for attempt in range(3):
         try:
             model = genai.GenerativeModel("gemini-2.0-flash")
             response = model.generate_content(full_prompt)
             enhanced = response.text.strip()
-            if enhanced and len(enhanced) > 50:
-                logger.info(f"[PROMPT ENHANCE] ✨ AI-enhanced prompt generated ({len(enhanced)} chars)")
+            if enhanced and len(enhanced) > 40:
+                logger.info("Enhanced image prompt generated (%s chars)", len(enhanced))
                 return enhanced
-        except Exception as e:
-            if _is_rate_limit_error(e) and attempt < 2:
-                logger.warning(f"[PROMPT ENHANCE] Rate limited (attempt {attempt+1}) — waiting 3s...")
+        except Exception as exc:
+            if _is_rate_limit_error(exc) and attempt < 2:
+                logger.warning("Prompt enhancement rate limited, waiting 3s...")
                 time.sleep(3)
                 continue
-            logger.warning(f"[PROMPT ENHANCE] Gemini enhance failed: {type(e).__name__}: {e}")
+            logger.warning("Gemini enhance failed: %s: %s", type(exc).__name__, exc)
             break
 
-    # Graceful fallback to Tier 1 static template
-    logger.info("[PROMPT ENHANCE] Falling back to static master template (Tier 1)")
+    logger.info("Falling back to static image prompt template.")
     return build_ad_image_prompt(user_prompt)
 
 
-# ─── Image Generation ─────────────────────────────────────────────────────────
 def generate_ad_image(ad_prompt: str) -> bytes | None:
-    """
-    Generate advertisement poster image. Tries multiple Gemini image models.
-    The ad_prompt here should already be enhanced by enhance_prompt_with_gemini().
-    Returns image bytes or None (Pillow fallback in route handler).
-    """
     _ensure_configured()
-
-    # ad_prompt is already enhanced upstream; no extra wrapping needed
-    image_prompt = ad_prompt
-
-    # Image generation models to try in order
     image_models = [
         "gemini-2.5-flash-image",
         "gemini-3.1-flash-image-preview",
-        "gemini-2.5-flash",           # may support image output
+        "gemini-2.5-flash",
     ]
 
     for model_name in image_models:
         try:
-            logger.info(f"Trying image generation with {model_name}...")
+            logger.info("Trying image generation with %s...", model_name)
             model = genai.GenerativeModel(model_name)
             response = model.generate_content(
-                contents=image_prompt,
+                contents=ad_prompt,
                 generation_config={"response_modalities": ["IMAGE"]},
             )
             for part in response.candidates[0].content.parts:
                 if hasattr(part, "inline_data") and part.inline_data:
-                    mime = getattr(part.inline_data, "mime_type", "")
-                    if "image" in mime:
-                        logger.info(f"✅ Image generated via {model_name}")
+                    mime_type = getattr(part.inline_data, "mime_type", "")
+                    if "image" in mime_type:
+                        logger.info("Image generated via %s", model_name)
                         return part.inline_data.data
-
-            logger.warning(f"{model_name}: no image parts in response.")
-
-        except Exception as e:
-            if _is_rate_limit_error(e):
-                logger.warning(f"{model_name} rate limited — trying next model.")
+            logger.warning("%s returned no image parts.", model_name)
+        except Exception as exc:
+            if _is_rate_limit_error(exc):
+                logger.warning("%s rate limited, trying next model.", model_name)
                 time.sleep(2)
             else:
-                logger.warning(f"{model_name} failed: {type(e).__name__}: {e}")
+                logger.warning("%s failed: %s: %s", model_name, type(exc).__name__, exc)
 
-    # Final attempt: Imagen via new google-genai SDK
     try:
         logger.info("Attempting Imagen 3 via google-genai SDK...")
         from google import genai as new_genai
@@ -224,18 +267,14 @@ def generate_ad_image(ad_prompt: str) -> bytes | None:
         client = new_genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
         response = client.models.generate_images(
             model="imagen-3.0-fast-generate-001",
-            prompt=image_prompt,
-            config=new_types.GenerateImagesConfig(
-                number_of_images=1,
-                aspect_ratio="1:1",
-            ),
+            prompt=ad_prompt,
+            config=new_types.GenerateImagesConfig(number_of_images=1, aspect_ratio="1:1"),
         )
         if response.generated_images:
-            logger.info("✅ Image generated via Imagen 3 Fast")
+            logger.info("Image generated via Imagen 3 Fast")
             return response.generated_images[0].image.image_bytes
+    except Exception as exc:
+        logger.warning("Imagen 3 SDK failed: %s: %s", type(exc).__name__, exc)
 
-    except Exception as e:
-        logger.warning(f"Imagen 3 SDK failed: {type(e).__name__}: {e}")
-
-    logger.warning("All image generation attempts failed — Pillow fallback will be used.")
+    logger.warning("All image generation attempts failed, Pillow fallback will be used.")
     return None
